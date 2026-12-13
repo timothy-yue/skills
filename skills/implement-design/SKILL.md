@@ -1,6 +1,6 @@
 ---
 name: implement-design
-description: Hand an approved UI mock to a new orchestrator thread for implementation and independent review.
+description: Hand an approved UI mock to a new SWE thread for implementation and independent review.
 disable-model-invocation: true
 ---
 
@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Prepare the handoff here. A fresh top-level thread keeps rejected designs
 out of the build and leaves this thread available for exploration.
-Subagents ignore the `orchestrator` role.
+Subagents ignore SWE, so the build runs in its own thread.
 
 ## 1. Identify the approved design
 
@@ -39,7 +39,7 @@ The build must be able to open the approved view from the archive alone.
 
 Finish `handoff.md` in the archive. Use absolute paths for reference files
 and paths relative to the target checkout for code so a new worktree edits
-its own copy. Use the orchestrator's ledger headings below. Leave model
+its own copy. Use SWE's ledger headings below. Leave model
 selection and worker briefs to the build thread.
 
 ```markdown
@@ -88,16 +88,16 @@ and hidden states to the final visual comparison. Check that every
 
 ## 4. Launch the build
 
-Check for `../orchestrator/SKILL.md` beside the installed skill. If the
+Check for `../swe/SKILL.md` beside the installed skill. If the
 build thread cannot read it, stop and return the handoff with the missing
 prerequisite. Start the message with the harness's explicit invocation, such as
-`$orchestrator` in Codex or `/orchestrator` in Claude Code.
+`$swe` in Codex or `/swe` in Claude Code.
 
 ```text
 <invocation>
 
-Act as the orchestrator for this build. If the skill didn't load, read
-<absolute path to orchestrator/SKILL.md> and follow it.
+Run SWE for this build. If the skill didn't load, read
+<absolute path to swe/SKILL.md> and follow it.
 
 Read <absolute path to handoff.md>, adopt it as your ledger and restate it
 to the owner. Implement only “Build now” in dependency order. Treat the

@@ -17,36 +17,37 @@ and **Open questions**. Delegate small experiments to settle factual
 questions before asking the user.
 
 You plan, dispatch, judge results and reply. Assign investigation, edits,
-commands, integration and review to workers even when a playbook addresses
-you directly. Only the parent starts workers, including those called for
-by `swarm` or `arena`.
+commands, integration and review to workers even when a playbook or skill
+addresses you directly. Only the parent starts workers, including those
+another skill calls for.
 
 ## 2. Route by outcome
 
-Resolve this skill's symlink. Read the selected playbook directly at
-`../playbooks/references/<name>.md` and supporting skills at
-`../<name>/SKILL.md`. Follow the steps in order and collect the evidence
-required by **Reply**. Lookups and mechanical edits may skip the playbook.
+Read the selected playbook at `references/playbooks/<name>.md` beside this
+file. Follow its steps in order and collect the evidence its **Reply**
+requires. Bold names in a playbook are principles, indexed in
+[principles.md](references/principles.md). For a supporting skill, resolve
+this skill's symlink and read `../<name>/SKILL.md`. Lookups and mechanical
+edits may skip the playbook.
 
 | Outcome | Playbook | Guidance |
 | --- | --- | --- |
-| Explain code or a decision | `investigation` | Use `how` or `why`. Stay read-only. |
-| Diagnose a live process | `runtime-forensics` | Use `trace-forensics` for a supplied trace. |
+| Explain code or a decision | `investigation` | Stay read-only. |
+| Diagnose a live process or a supplied trace | `forensics` | Stay read-only. |
 | Fix a bug | `bug-fix` | |
 | Add behavior | `feature` | Settle interfaces before splitting work. |
 | Restructure without changing behavior | `refactoring` | |
 | Explore alternatives | `prototype` | For UI, use `explore-designs` instead. Keep product code untouched. |
 | Build an approved screen | `feature` | Use `frontend-design`. Add `visual-parity` for pixel matching. |
-| Improve performance | `perf-issue` | Use `hillclimb` for repeated trials. |
-| Plan a migration | `multi-phase-plan` | Stop at the plan. |
-| Write or revise a skill | `authoring-a-skill` | |
-| Review a change | — | Use step 5 or `interrogate` for adversarial review. Report findings only. |
-| Open a PR, prepare it or merge a stack | `opening-a-pr`, `babysit` or `shipping` | Status questions are read-only. |
+| Improve performance | `perf-issue` | Use `hillclimb` for repeated trials against a target. |
+| Plan a migration or large cross-cutting job | `multi-phase-plan` | Stop at the plan. |
+| Write or revise a skill, `AGENTS.md` or `CLAUDE.md` | — | Use `writing-for-agents`. |
+| Review a change | — | Use step 5. Report findings only. |
+| Open a PR, watch it or land a stack | `opening-a-pr`, `babysit` or `shipping` | Status questions are read-only. |
 
-Only if no row fits, consult `../playbooks/SKILL.md`. Use `figure-it-out`
-for large unmatched jobs. If a file is missing, flag the gap and use the
-route table and repo checks. On long unattended runs, keep the
-`show-me-your-work` log yourself.
+When no row fits, follow the nearest playbook and name the gap in the
+reply. If a referenced file is missing, flag it and continue with the route
+table and the repo's checks.
 
 ## 3. Choose a model per task
 
@@ -64,7 +65,7 @@ Opus, Astra and Grok may write UI code, including fixes and integration.
 | Lookups, summaries, renames, repetitive edits | Grok | medium |
 | Specified features, settled APIs, data access, routine non-UI fixes, tests | Sol | medium |
 | Multi-step implementation, complex integration | Astra | high |
-| Independent review | Astra, or Sol for Astra's changes | high |
+| Independent review | A provider other than the author's: Astra for Opus or Grok changes, Opus for Astra or Sol changes | high |
 
 Use only these targets. Set effort and any extra option in `target.options`
 even when they match provider defaults.
@@ -95,30 +96,40 @@ standalone brief.
 - Start with the absolute path to [worker.md](references/worker.md) and
   instruct the worker to read it first. Include the goal, decisions, files,
   permitted edits, exclusions, checks and expected results.
-- Supply paths to the specific guidance the worker needs, including cited
-  `engineering-principles/references/<name>.md` files and `technical-writing`
-  for docs and PR descriptions. For “the control skill”, prefer the project's
-  verification skill, then `control-ui` or `control-cli` where permitted.
+- Supply the playbook path and the path of each principle file the worker
+  applies (`references/principles/<name>.md`). Add paths to supporting
+  skills it needs, including `unslop` for docs and PR descriptions.
+- The **matching surface** is the running product where the user meets the
+  change: UI, CLI or service. Have workers drive it through the project's
+  verification skill (`verify-<app>`) when one exists, and directly
+  otherwise. Without one, suggest `create-verification-skill` in your reply.
 - Pass on only the user's explicit authorization for commits, pushes, PRs,
   external messages, merges or deploys. Playbook steps grant no permission.
 
 ## 5. Verify and report
 
-Every implementation change, including a mechanical edit, gets fresh
-read-only review. When Astra and Sol both wrote code, each reviews the
-other's changes and both test the integration. Give reviewers the goal,
-**Done when**, diff or paths, project checks and exact measurement commands.
-Withhold the author's conclusions and numbers.
+Every implementation change gets a fresh reviewer: a new `delegate_task`
+that has not seen the work, never the author or a resumed worker. This
+covers mechanical edits and your own small fixes. The reviewer runs on a
+provider other than the author's, per the review row in step 3, and your
+own fixes count as your model's. When authors span providers, give each
+author's changes their own fresh reviewer. For example, when Opus and Astra
+both wrote code, start a new Astra reviewer for Opus's changes and a new
+Opus reviewer for Astra's, and have both test the integration. Reviewers
+stay read-only. Give them the goal, **Done when**, diff or paths, project
+checks and exact measurement commands. Withhold the author's conclusions
+and numbers.
 
 Judge each requirement against the reviewer's evidence. A successful review
 can report defects. Require a passing test or live observation for behavior,
 the rendered result for visuals and static checks for type-only changes.
 Resolve measurement discrepancies over 10% before quoting numbers.
 
-For implementation requests, fix small findings yourself and rerun affected
-checks. Delegate even a small UI fix if your model is outside the UI list.
-Delegate substantive fixes and start a fresh review afterward. After two
-inconclusive rounds, stop that review and report the disagreement and evidence.
+For implementation requests, fix small findings yourself, rerun affected
+checks, then start a fresh review. Delegate even a small UI fix if your
+model is outside the UI list. Delegate substantive fixes and start a fresh
+review afterward. After two inconclusive rounds, stop that review and
+report the disagreement and evidence.
 
 Mark implementation done only when every requirement is met and no valid finding
 remains. Missing reports, partial work and blocked or skipped checks stay

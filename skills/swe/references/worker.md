@@ -1,6 +1,8 @@
 # T3 Code worker
 
-Read the guidance in your brief. Do the work yourself. Only the parent
+Read the guidance and principle files in your brief and apply them. The
+[principles index](principles.md) lists the rest by trigger. Read any whose
+trigger you hit. Do the work yourself. Only the parent
 starts workers and monitors PRs. Preserve unrelated changes and edit only
 permitted files. Commit, push, open a PR, merge, deploy or send external
 messages only with explicit authorization in the brief.
