@@ -17,7 +17,8 @@ Keep the owner's request verbatim. Identify what the screen must support
 today and what growth the owner expects. Read the current screen, available
 light and dark screenshots, and comparable screens in the product. Find the
 actual theme tokens, spacing, radii, type and shared controls in the design
-system. Use `frontend-design` for craft within those constraints.
+system. Read [`frontend-design`](../frontend-design/SKILL.md) and apply it
+for craft within those constraints.
 
 Whenever a round draws on another system, verify its vocabulary, limits
 and defaults there first. Cite `file:line` and lead the presentation with
@@ -79,7 +80,7 @@ the archive path. Implementation is a separate request. The owner can use
 ## If delegating a mock
 
 Give the worker the verbatim request, read-only and scratch constraints,
-paths to this skill, `frontend-design`, screen, screenshots, design system
+paths to this skill, `../frontend-design/SKILL.md`, screen, screenshots, design system
 and previous round, and exact output paths. Request the HTML, captures,
 tradeoffs or changes, measurements, invented values, questions and unverified
 facts. Keep the visual judgment and recommendation yourself.
