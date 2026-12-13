@@ -1,6 +1,7 @@
 ---
 name: council
 description: Trigger this if the user says 'council'.
+disable-model-invocation: true
 ---
 
 # Council
