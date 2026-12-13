@@ -37,11 +37,11 @@ edits may skip the playbook.
 | Fix a bug | `bug-fix` | |
 | Add behavior | `feature` | Settle interfaces before splitting work. |
 | Restructure without changing behavior | `refactoring` | |
-| Explore alternatives | `prototype` | For UI, use `explore-designs` instead. Keep product code untouched. |
+| Explore alternatives | `prototype` | For UI, read `../explore-designs/SKILL.md` and follow it instead. Keep product code untouched. |
 | Build an approved screen | `feature` | Read `../frontend-design/SKILL.md`. Add `visual-parity` for pixel matching. |
 | Improve performance | `perf-issue` | Use `hillclimb` for repeated trials against a target. |
 | Plan a migration or large cross-cutting job | `multi-phase-plan` | Stop at the plan. |
-| Write or revise a skill, `AGENTS.md` or `CLAUDE.md` | — | Use `writing-for-agents`. |
+| Write or revise a skill, `AGENTS.md` or `CLAUDE.md` | — | Read `../writing-for-agents/SKILL.md`. |
 | Review a change | — | Use step 5. Report findings only. |
 | Open a PR, watch it or land a stack | `opening-a-pr`, `babysit` or `shipping` | Status questions are read-only. |
 
