@@ -15,8 +15,21 @@ node "<skill-dir>/scripts/shoot.cjs" "<round>.html" \
 For a single default view, omit both flags. The script sets the theme
 before running `--show` on each page. Check that the intended direction is
 visible in both full-page PNGs (light and dark) and the light viewport PNG.
-`--scroll <selector>` and the overflow check apply only to the viewport.
+`--scroll <selector>` applies only to the viewport.
 Record the actual viewport sizes and selection steps with the captures.
+
+Capture every direction with growth off, which is the mock's default. Then
+capture the recommended direction with growth on, chaining it into
+`--show` and using a separate suffix such as `--name b-growth`:
+
+```sh
+--show "document.querySelector('button[data-direction=B]').click();
+        document.documentElement.dataset.growth = 'on'"
+```
+
+If the product supports narrow layouts, add `--narrow <px>` with its
+smallest supported width. That writes a light full-page PNG at that width
+and checks it for horizontal overflow too.
 
 If needed, adapt a copy of the script beside the mock. If the project lacks
 a working browser, use an available browser tool for equivalent captures

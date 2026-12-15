@@ -38,7 +38,7 @@ edits may skip the playbook.
 | Add behavior | `feature` | Settle interfaces before splitting work. |
 | Restructure without changing behavior | `refactoring` | |
 | Explore alternatives | `prototype` | For UI, read `../explore-designs/SKILL.md` and follow it instead. Keep product code untouched. |
-| Build an approved screen | `feature` | Read `../frontend-design/SKILL.md`. Add `visual-parity` for pixel matching. |
+| Build an approved screen | `feature` | Follow the approved mock with the project's own components and patterns. Read `../frontend-design/SKILL.md` only when the owner asks for a new visual direction. Add `visual-parity` for pixel matching. |
 | Improve performance | `perf-issue` | Use `hillclimb` for repeated trials against a target. |
 | Plan a migration or large cross-cutting job | `multi-phase-plan` | Stop at the plan. |
 | Write or revise a skill, `AGENTS.md` or `CLAUDE.md` | — | Read `../writing-for-agents/SKILL.md`. |

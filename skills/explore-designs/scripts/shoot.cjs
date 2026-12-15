@@ -3,10 +3,11 @@
 // installed in the current project. Run it from the project root.
 //
 //   node shoot.cjs <mock.html> [--show <js>] [--scroll <selector>]
-//                              [--name <suffix>] [--out <dir>]
+//                              [--name <suffix>] [--out <dir>] [--narrow <px>]
 //
 // Writes <mock>[-suffix]-light.png and -dark.png (full page, 1600 wide) and
-// <mock>[-suffix]-light-viewport.png (1512x950).
+// <mock>[-suffix]-light-viewport.png (1512x950). With --narrow, also writes
+// <mock>[-suffix]-light-<px>.png (full page at that width).
 
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -20,7 +21,7 @@ function option(name) {
 }
 
 if (!file) {
-  console.error('usage: node shoot.cjs <mock.html> [--show <js>] [--scroll <selector>] [--name <suffix>] [--out <dir>]');
+  console.error('usage: node shoot.cjs <mock.html> [--show <js>] [--scroll <selector>] [--name <suffix>] [--out <dir>] [--narrow <px>]');
   process.exit(2);
 }
 
@@ -37,6 +38,11 @@ function loadPlaywright() {
 }
 
 const show = option('show');
+const narrow = option('narrow') === undefined ? undefined : Number(option('narrow'));
+if (narrow !== undefined && !(Number.isInteger(narrow) && narrow > 0)) {
+  console.error('--narrow needs a width in pixels, such as 390');
+  process.exit(2);
+}
 const scroll = option('scroll');
 const suffix = option('name') ? `-${option('name')}` : '';
 const source = path.resolve(file);
@@ -89,6 +95,16 @@ async function open(browser, viewport, colorScheme) {
 
     const overflowsX = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     console.log(overflowsX ? 'WARNING: the page scrolls horizontally at 1512px' : 'no horizontal overflow at 1512px');
+    await page.close();
+
+    if (narrow) {
+      const small = await open(browser, { width: narrow, height: 900 }, 'light');
+      await small.screenshot({ path: `${base}-light-${narrow}.png`, fullPage: true });
+      console.log(`${base}-light-${narrow}.png`);
+      const smallOverflows = await small.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+      console.log(smallOverflows ? `WARNING: the page scrolls horizontally at ${narrow}px` : `no horizontal overflow at ${narrow}px`);
+      await small.close();
+    }
   } finally {
     await browser.close();
   }
