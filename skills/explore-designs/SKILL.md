@@ -65,12 +65,16 @@ Build `explorations.html` as one file with a view per direction. The bar switche
 between them, so each direction has the whole page to itself:
 
 - **Bar.** Sticky on every view: subject and round, Overview, each direction by
-  letter and name, Compare, and a light/dark toggle. The open view is marked, and
-  the theme carries across views. Theme lives on `:root[data-theme]` and starts at
-  `light`.
+  letter and name, Compare, the legend, and a light/dark toggle. The open view is
+  marked, and the theme carries across views. Theme lives on `:root[data-theme]`
+  and starts at `light`.
+- **Legend.** Small and quiet at the right of the bar, so it is in sight beside
+  every screen: a swatch drawn exactly like the marker, then a few words
+  ("Speculative", "Planned", "No mark: exists today"). Add a swatch for any code
+  the screens use themselves, such as a colour dot per person. It takes a second
+  line when the bar is full.
 - **Overview.** Opens first. The question as the headline, one line per direction
-  linking to its view, the request quoted, the legend, and which content is
-  invented.
+  linking to its view, the request quoted, and which content is invented.
 - **A storyboard per direction.** A one-sentence summary, then three to five full
   screens in a row, following the example through the main tasks: where it
   appears, where it is added or edited, where it gets used. Phones are 375px
@@ -110,6 +114,8 @@ the mocked screens are buttons, so they leave the URL alone.
   openView();
 </script>
 ```
+
+Mark what is not real, and key each marker you use in the legend:
 
 | Marker | Meaning |
 | --- | --- |
