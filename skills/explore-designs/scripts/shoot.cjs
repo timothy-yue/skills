@@ -1,114 +1,262 @@
 #!/usr/bin/env node
-// Renders a self-contained HTML mock to PNGs with the Playwright already
-// installed in the current project. Run it from the project root.
-//
-//   node shoot.cjs <mock.html> [--show <js>] [--scroll <selector>]
-//                              [--name <suffix>] [--out <dir>] [--narrow <px>]
-//
-// Writes <mock>[-suffix]-light.png and -dark.png (full page, 1600 wide) and
-// <mock>[-suffix]-light-viewport.png (1512x950). With --narrow, also writes
-// <mock>[-suffix]-light-<px>.png (full page at that width).
+// Renders a self-contained HTML mock to PNGs with a browser already on this
+// machine. Needs Node and any Chrome or Chromium; installs nothing.
 
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 
-const args = process.argv.slice(2);
-const file = args.find((arg, index) => !arg.startsWith('--') && !(args[index - 1] ?? '').startsWith('--'));
+const USAGE = `usage: node shoot.cjs <mock.html> [options]
 
-function option(name) {
-  const index = args.indexOf(`--${name}`);
-  return index === -1 ? undefined : args[index + 1];
+Captures each element marked data-view on its own, in light and dark, as
+<mock>-<view>-<theme>.png beside the mock. A mock with no data-view is
+captured whole as <mock>-<theme>.png. Reports horizontal overflow, broken
+images and script errors; exits 1 if it finds any.
+
+  --view <id,id>   capture only these views
+  --theme <name>   capture only light or only dark
+  --width <px>     page width (default 1600)
+  --run <js>       run an expression before each capture, such as a click
+  --name <suffix>  add a suffix, so --run captures keep the plain ones
+  --out <dir>      write the PNGs somewhere else
+
+CHROME_PATH overrides the browser it finds.`;
+
+function fail(message, code = 2) {
+  console.error(message);
+  process.exit(code);
 }
 
-if (!file) {
-  console.error('usage: node shoot.cjs <mock.html> [--show <js>] [--scroll <selector>] [--name <suffix>] [--out <dir>] [--narrow <px>]');
-  process.exit(2);
-}
-
-function loadPlaywright() {
-  for (const name of ['playwright', '@playwright/test', 'playwright-core']) {
-    try {
-      return require(require.resolve(name, { paths: [process.cwd()] }));
-    } catch {
-      // try the next package name
+function parseArgs(argv) {
+  const options = { width: '1600' };
+  const known = ['view', 'theme', 'width', 'run', 'name', 'out'];
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') {
+      console.log(USAGE);
+      process.exit(0);
     }
+    if (!arg.startsWith('--')) {
+      if (options.file) fail(`unexpected argument: ${arg}\n\n${USAGE}`);
+      options.file = arg;
+      continue;
+    }
+    const name = arg.slice(2);
+    if (!known.includes(name)) fail(`unknown option: ${arg}\n\n${USAGE}`);
+    if (argv[i + 1] === undefined) fail(`${arg} needs a value`);
+    options[name] = argv[(i += 1)];
   }
-  console.error(`No Playwright found from ${process.cwd()}. Run this from a project that has it installed; do not install it.`);
-  process.exit(1);
+  if (!options.file) fail(USAGE);
+  if (!fs.existsSync(options.file)) fail(`no such file: ${options.file}`);
+  if (!/^[1-9]\d*$/.test(options.width)) fail('--width needs a number of pixels');
+  if (options.theme && !['light', 'dark'].includes(options.theme)) fail('--theme is light or dark');
+  return options;
 }
 
-const show = option('show');
-const narrow = option('narrow') === undefined ? undefined : Number(option('narrow'));
-if (narrow !== undefined && !(Number.isInteger(narrow) && narrow > 0)) {
-  console.error('--narrow needs a width in pixels, such as 390');
-  process.exit(2);
-}
-const scroll = option('scroll');
-const suffix = option('name') ? `-${option('name')}` : '';
-const source = path.resolve(file);
-const outDir = path.resolve(option('out') ?? path.dirname(source));
-const base = path.join(outDir, path.basename(source, path.extname(source)) + suffix);
-
-async function open(browser, viewport, colorScheme) {
-  const page = await browser.newPage({ viewport, colorScheme });
-  await page.goto(pathToFileURL(source).href);
-  // Mocks open in light mode; force the theme being captured.
-  await page.evaluate((theme) => { document.documentElement.dataset.theme = theme; }, colorScheme);
-  await page.evaluate(() => document.fonts.ready);
-  if (show) await page.evaluate(show);
-  await page.waitForTimeout(300);
-  return page;
+function findBrowser() {
+  const home = os.homedir();
+  const candidates = [
+    process.env.CHROME_PATH,
+    ...['', home].flatMap((root) => [
+      `${root}/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`,
+      `${root}/Applications/Chromium.app/Contents/MacOS/Chromium`,
+      `${root}/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge`,
+      `${root}/Applications/Brave Browser.app/Contents/MacOS/Brave Browser`,
+    ]),
+    ...(process.env.PATH ?? '').split(path.delimiter).flatMap((dir) =>
+      ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'].map((bin) => path.join(dir, bin))),
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  ];
+  const found = candidates.find((file) => file && fs.existsSync(file));
+  if (!found) fail('No Chrome or Chromium found. Set CHROME_PATH, or capture with another browser tool.', 1);
+  return found;
 }
 
-(async () => {
-  const { chromium } = loadPlaywright();
-  let browser;
-  try {
-    browser = await chromium.launch();
-  } catch (error) {
-    console.error(`Playwright could not launch Chromium: ${error.message.split('\n')[0]}`);
-    console.error('The project has Playwright but not its browser build. Do not install it; ask the owner or use another browser.');
-    process.exit(1);
+// Chrome DevTools Protocol over a pipe: null-delimited JSON on fds 3 and 4.
+function connect(browser) {
+  const pending = new Map();
+  const listeners = new Set();
+  let buffer = '';
+  let nextId = 0;
+
+  browser.stdio[4].setEncoding('utf8');
+  browser.stdio[4].on('data', (chunk) => {
+    const messages = (buffer + chunk).split('\0');
+    buffer = messages.pop();
+    for (const raw of messages) {
+      const message = JSON.parse(raw);
+      if (!message.id) {
+        for (const listener of listeners) listener(message);
+        continue;
+      }
+      const { resolve, reject } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    }
+  });
+
+  function rejectAll(reason) {
+    for (const { reject } of pending.values()) reject(new Error(reason));
+    pending.clear();
+  }
+  browser.on('error', (error) => rejectAll(`could not start the browser: ${error.message}`));
+  browser.on('exit', () => rejectAll('the browser closed early'));
+  browser.stdio[3].on('error', () => rejectAll('the browser closed early'));
+
+  return {
+    listeners,
+    send(method, params = {}, sessionId) {
+      nextId += 1;
+      const id = nextId;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        browser.stdio[3].write(`${JSON.stringify({ id, method, params, sessionId })}\0`);
+      });
+    },
+  };
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function openPage(client, url, width) {
+  const { targetId } = await client.send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await client.send('Target.attachToTarget', { targetId, flatten: true });
+  const errors = [];
+  let loaded;
+  const load = new Promise((resolve) => { loaded = resolve; });
+  const listener = (message) => {
+    if (message.sessionId !== sessionId) return;
+    if (message.method === 'Page.loadEventFired') loaded();
+    if (message.method === 'Runtime.exceptionThrown') {
+      const details = message.params.exceptionDetails;
+      errors.push((details.exception?.description ?? details.text).split('\n')[0]);
+    }
+  };
+  client.listeners.add(listener);
+
+  const send = (method, params) => client.send(method, params, sessionId);
+  async function evaluate(expression) {
+    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) {
+      throw new Error((result.exceptionDetails.exception?.description ?? result.exceptionDetails.text).split('\n')[0]);
+    }
+    return result.result.value;
   }
 
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await send('Page.navigate', { url });
+  // A slow remote font or photo should not hang the capture.
+  await Promise.race([load, wait(15000)]);
+
+  return {
+    send,
+    evaluate,
+    errors,
+    async close() {
+      client.listeners.delete(listener);
+      await client.send('Target.closeTarget', { targetId });
+    },
+  };
+}
+
+const isolate = (view) => `(() => {
+  for (const el of document.querySelectorAll('[data-view]')) {
+    if (el.dataset.view !== ${JSON.stringify(view)}) el.style.setProperty('display', 'none', 'important');
+  }
+})()`;
+
+const settle = `Promise.race([
+  document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 350))),
+  new Promise((done) => setTimeout(done, 5000)),
+])`;
+
+const measure = `(() => {
+  const root = document.documentElement;
+  const shown = [...document.images].filter((img) => img.getClientRects().length);
+  return {
+    height: Math.ceil(Math.max(document.body.getBoundingClientRect().bottom + scrollY, 200)),
+    overflow: root.scrollWidth - root.clientWidth,
+    broken: shown.filter((img) => img.complete && !img.naturalWidth).map((img) => img.currentSrc.slice(0, 100) || '(no src)'),
+  };
+})()`;
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  const source = path.resolve(options.file);
+  const url = pathToFileURL(source).href;
+  const width = Number(options.width);
+  const outDir = path.resolve(options.out ?? path.dirname(source));
+  const themes = options.theme ? [options.theme] : ['light', 'dark'];
+  const stem = path.basename(source, path.extname(source));
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const executable = findBrowser();
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'shoot-'));
+  const browser = spawn(executable, [
+    '--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`,
+    '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-gpu', 'about:blank',
+  ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  const exited = new Promise((resolve) => { browser.on('exit', resolve); browser.on('error', resolve); });
+
+  const problems = new Set();
+  const client = connect(browser);
   try {
-    for (const theme of ['light', 'dark']) {
-      const page = await open(browser, { width: 1600, height: 1000 }, theme);
-      await page.screenshot({ path: `${base}-${theme}.png`, fullPage: true });
-      console.log(`${base}-${theme}.png`);
-      await page.close();
+
+    const probe = await openPage(client, url, width);
+    const all = await probe.evaluate("[...document.querySelectorAll('[data-view]')].map((el) => el.dataset.view)");
+    await probe.close();
+
+    let views = all.length ? all : [undefined];
+    if (options.view) {
+      views = options.view.split(',').map((view) => view.trim());
+      const missing = views.filter((view) => !all.includes(view));
+      if (missing.length) throw new Error(`no data-view "${missing.join('", "')}"; the mock has: ${all.join(', ') || 'none'}`);
     }
 
-    const page = await open(browser, { width: 1512, height: 950 }, 'light');
-    if (scroll) {
-      const found = await page.evaluate((selector) => {
-        const target = document.querySelector(selector);
-        if (!target) return false;
-        scrollTo(0, target.getBoundingClientRect().top + scrollY);
-        return true;
-      }, scroll);
-      if (!found) console.warn(`--scroll: nothing matches ${scroll}`);
-      await page.waitForTimeout(200);
-    }
-    await page.screenshot({ path: `${base}-light-viewport.png` });
-    console.log(`${base}-light-viewport.png`);
+    for (const view of views) {
+      for (const theme of themes) {
+        const page = await openPage(client, url, width);
+        await page.evaluate(`document.documentElement.dataset.theme = '${theme}'`);
+        if (view !== undefined) await page.evaluate(isolate(view));
+        if (options.run) await page.evaluate(options.run);
+        await page.evaluate(settle);
+        const { height, overflow, broken } = await page.evaluate(measure);
 
-    const overflowsX = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-    console.log(overflowsX ? 'WARNING: the page scrolls horizontally at 1512px' : 'no horizontal overflow at 1512px');
-    await page.close();
+        const { data } = await page.send('Page.captureScreenshot', {
+          format: 'png',
+          captureBeyondViewport: true,
+          clip: { x: 0, y: 0, width, height, scale: 1 },
+        });
+        const name = [stem, view?.replace(/[^\w-]+/g, '-'), options.name, theme].filter(Boolean).join('-');
+        const file = path.join(outDir, `${name}.png`);
+        fs.writeFileSync(file, Buffer.from(data, 'base64'));
+        console.log(`${file}  ${width}x${height}`);
 
-    if (narrow) {
-      const small = await open(browser, { width: narrow, height: 900 }, 'light');
-      await small.screenshot({ path: `${base}-light-${narrow}.png`, fullPage: true });
-      console.log(`${base}-light-${narrow}.png`);
-      const smallOverflows = await small.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-      console.log(smallOverflows ? `WARNING: the page scrolls horizontally at ${narrow}px` : `no horizontal overflow at ${narrow}px`);
-      await small.close();
+        const where = view ?? 'page';
+        if (overflow > 0) problems.add(`${where}: ${overflow}px wider than the ${width}px page`);
+        for (const src of broken) problems.add(`${where}: image did not load: ${src}`);
+        for (const error of page.errors) problems.add(`${where}: ${error}`);
+        await page.close();
+      }
     }
   } finally {
-    await browser.close();
+    // Let the browser shut down its helpers, or they recreate the profile.
+    client.send('Browser.close').catch(() => {});
+    await Promise.race([exited, wait(5000)]);
+    browser.kill();
+    await exited;
+    await wait(200);
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
-})().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+
+  for (const problem of problems) console.error(`PROBLEM  ${problem}`);
+  if (problems.size) process.exitCode = 1;
+}
+
+main().catch((error) => fail(`shoot: ${error.message}`, 1));

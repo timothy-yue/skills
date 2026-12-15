@@ -1,110 +1,195 @@
 ---
 name: explore-designs
-description: Compare interactive HTML mockups of a screen and refine the chosen direction until the owner signs off.
+description: Settle what a screen should be by drawing several answers side by side, then refining the chosen one until you sign off.
 disable-model-invocation: true
 ---
 
 # Explore designs
 
-Until sign-off, work in `<scratch>/<subject>-explore/` outside the repository.
-Keep all codebases read-only and skip credential files. Open self-contained
-HTML files locally without servers or installs. Preserve every presented
-round so the owner can go back.
+Settle what a screen should be by drawing it, cheaply and several times, before
+anyone builds it. Each round is one self-contained HTML file the owner can open,
+PNG renders of it, and a short written case.
 
-## 1. Ground the decision
+A mock is a sketch of a decision, so it is honest: real tokens, real content,
+real constraints, and a visible mark on everything that does not exist yet.
 
-Keep the owner's request verbatim. Name who uses the screen, their two or
-three most frequent or critical tasks, and what they must see at a glance.
-Ask the owner when the product and code don't settle this. Identify what
-the screen must support today and what growth the owner expects. Read the
-current screen, available light and dark screenshots, and comparable screens
-in the product. Find the actual theme tokens, spacing, radii, type and
-shared controls in the design system.
+Work in `<scratch>/<subject>-explore/`, outside the repository. The project and
+any other codebase you research stay read-only until sign-off. Each round is a
+new file (`explorations.html`, `direction-a2.html`, `direction-a3.html`, …),
+because the owner compares rounds and sometimes goes back.
 
-Design inside the product. Use its existing patterns for navigation, forms,
-tables and feedback. Choose a familiar control over a novel one unless the
-novel one measurably shortens a main task. Spend craft on hierarchy,
-alignment, density and copy, not on a new visual identity. Name things by
-what users understand, label each action with the verb that happens, and
-make empty and error states say what to do next. Read
-[`frontend-design`](../frontend-design/SKILL.md) only when the owner asks
-for a new visual direction.
+## 1. Find the question
 
-Whenever a round draws on another system, verify its vocabulary, limits
-and defaults there first. Cite `file:line` and lead the presentation with
-any contradiction of the brief.
+Read what the mock has to be true to:
 
-## 2. Draw the first round
+- **The owner's words.** Keep the request verbatim. It goes in the mock, in every
+  brief, and is what the result is judged against.
+- **The screens today.** Their code, screenshots in both themes, and how
+  neighbouring screens already solve this.
+- **The design system.** Design docs, actual token values for both themes, and
+  the existing controls.
+- **The data.** The types, limits and behaviour the feature would sit on. Cite
+  `file:line`. Where the code contradicts the request, that is often the most
+  valuable thing a round finds, so lead the presentation with it.
 
-Build three or four directions in `explorations.html`. Make direction A
-the conventional answer: today's screen, or the closest precedent in the
-product, fixed using existing patterns. Each other direction must change
-where information lives, what stays visible or what takes another click.
-Count styling variants as one direction. Recommend a departure from A only
-when its **Use** numbers beat A's.
+Then write down four things:
 
-Keep these conventions across rounds.
+- **The question** the round answers, in one line. For adding shopping to a
+  travel app it was *Where does "buy this" live?*
+- **The example**: one concrete case from the owner's request ("a specific Miffy
+  toy from a specific shop"). It runs through every direction, so they compare
+  like for like. If the request has none, take a real one from the product's data.
+- **The main tasks**: the two or three things people come to this screen to do.
+- **The look**, locked or open:
+  - *Locked* when adding a feature or changing a screen in an existing product.
+    The design system is the boundary. Name any new shared control a direction
+    needs, for sign-off.
+  - *Open* when the product is new, or the owner asks for a whole-app redesign,
+    a new direction or a different feel ("more premium"). Each direction then
+    brings its own palette, type and materials. The request outranks the
+    project's existing design docs; list what each direction would replace.
 
-- Use inline CSS and JS. Give web fonts system fallbacks. Start with
-  `<html data-theme="light" data-growth="off">` regardless of OS
-  preference. A compact bar switches directions, toggles `:root[data-theme]`
-  between light and dark, and toggles `:root[data-growth]`.
-- Draw the whole feature at the product's content width with enough of the
-  app shell to establish context. Use real names, labels and sample text.
-  Make the interactions that distinguish the directions clickable.
-- Reuse the project's controls, colors, fonts and shadows. If a direction
-  needs a new shared control, name it for owner approval.
-- With growth off, draw only what ships today, and judge **Use** there.
-  With growth on, add three or four upcoming sections and at least one
-  complex input to show the structure holds. Include a legend in the growth
-  view. Leave existing features unmarked, tag committed but unbuilt features
-  quietly (`Planned`, `From v1`) and outline speculative features with dashes.
-- Under each direction, give a one-sentence summary, **Use**, **Wins**,
-  **Breaks** and **Needs**. **Use** gives the clicks and scrolls for each
-  main task and what is visible without scrolling. Cover precedent in the
-  product, cost to change today's screen, how variants fit and what needs
-  approval. When comparing options, include a table that leads with the
-  **Use** numbers and recommend one, explaining what to borrow from the
-  others. Let the main tasks decide the recommendation; precedent, cost and
-  how well growth fits break ties.
+Make these calls yourself and say what you chose. Draw first; the owner's
+decisions are easier to make looking at a mock, so questions go at the end of
+the round.
 
-## 3. Inspect and present every round
+## 2. Draw three or four answers
 
-[Capture each direction](references/rounds.md#capture) and open every PNG
-yourself, even when a worker built the mock. Try the switcher and theme
-toggle. In each direction, perform every main task by clicking through the
-mock and count clicks and scrolls. Check that controls look interactive,
-labels say what happens, keyboard focus is visible and targets are at least
-24px. Check clipping, alignment, density, overflow and dark contrast, and
-the smallest supported width when the product has narrow layouts. Fix
-defects and recapture affected views. Measure any claim such as “the rail
-fits one screen” and report the number.
+Each direction is a different answer to the question: where things live, what is
+always visible, what costs a tap. Two directions that differ only in styling are
+one direction. Name each for its answer ("On the shop", "One list", "The thing is
+the save", "Errands on the day"), and take each idea far enough that the owner
+could fall for it. At least one should question an assumption in today's design.
 
-Show renders inline, link the interactive file and display it in the thread
-if supported. Summarize each direction's task counts, tradeoffs and the
-recommendation.
-List every invented value. Report the widths, themes and densities inspected.
-Separate what can ship now from what needs data, endpoints or decisions.
-For each design system deviation, give both values and approval status.
-Number the decisions the owner still needs to make.
+Build `explorations.html` as one scrolling page with everything laid out, so the
+owner compares by looking:
 
-## 4. Refine or archive
+- **Bar.** Sticky: subject and round, a jump link per direction, Compare, and a
+  light/dark toggle. Theme lives on `:root[data-theme]` and starts at `light`.
+- **Intro.** The question as the headline, a sentence on how the directions
+  differ, the request quoted, the legend, and which content is invented.
+- **A storyboard per direction.** A one-sentence summary, then three to five full
+  screens in a row, following the example through the main tasks: where it
+  appears, where it is added or edited, where it gets used. Phones are 375px
+  wide, four across a 1600px page. Web screens are the product's content width
+  inside a hint of its shell, stacked. Under each screen, a caption says why it
+  is this way and what it reuses from today.
+- **Notes per direction.** What it is, **Wins**, **Breaks**, and **Needs** (what
+  must be built or signed off). Breaks name a real situation it fails:
+  *"Matcha Kit Kats from any konbini" has no shop to hang on.*
+- **Compare.** A table whose rows are the owner's situations, in their words
+  ("What's left before we fly home"), plus taps per main task, new shared
+  controls and build size. Then one recommendation, usually a blend: which
+  direction to start from and what to borrow from each of the others.
 
-**Feedback.** Make one new file per reply (`direction-a2.html`,
-`direction-a3.html`, …). Keep the chosen structure unless the owner changes
-it. Show empty, loading, failed, stale and long-content states below the
-main view. Repeat step 3, reporting what changed and where each answer
-landed. “Looks good, but move the filters” calls for another round.
+Draw the present feature completely, including its hardest input, plus the next
+features likely to strain the structure. Use the product's real names, labels,
+data and photos. Make live the controls a direction depends on. Inline the CSS,
+JS and images (as data URIs) so the file still opens years later; web fonts may
+link out if they fall back to system fonts.
 
-**Approval.** Once the owner signs off on a specific round and direction,
-[archive the rounds and decisions](references/rounds.md#archive). Return
-the archive path. Implementation is a separate request. The owner can use
-`implement-design` to start the build in a new thread.
+Give the intro, each direction and Compare their own
+`<section id="…" data-view="…">`, which is what the capture script looks for.
 
-## If delegating a mock
+| Marker | Meaning |
+| --- | --- |
+| None | Exists today |
+| Small quiet `Planned` tag | Needed by this direction, or committed, but not built |
+| Dashed outline | Speculative: might exist one day |
+| Dotted underline | Invented sample content |
 
-Give the worker the verbatim request, users and main tasks, read-only and
-scratch constraints, paths to this skill, screen, screenshots, design system
-and previous round, and exact output paths. Request the HTML, captures,
-task counts, tradeoffs or changes, measurements, invented values, questions
-and unverified facts. Keep the visual judgment and recommendation yourself.
+### Craft
+
+The owner's standard is refined and immersive, with every detail sweated. Work
+like the product's own lead designer on the version that ships. When the look is
+locked, reach this with the system's own tokens and controls.
+
+- **Content sits on the screen itself.** Group with type, space, alignment and
+  hairlines. A raised surface means something floats: a sheet, a tab bar, the one
+  active item.
+- **The subject fills the screen.** Let the map, photo or main object run edge to
+  edge, under the status bar, with the controls resting on it.
+- **Form comes from the subject.** A bill reads as a receipt, an order as a
+  kitchen ticket, repeat visits as a tally. Look for the object people already
+  use for this job.
+- **One loud thing per screen**, usually the number, name or photo they came for.
+  Everything else steps back through size and tone.
+- **Type does the hierarchy.** Few sizes, clearly apart, with tabular figures
+  wherever numbers line up.
+- **Colour carries meaning**: state, owner, urgency, the main action.
+- **Copy is design.** Name things as people say them, label a button with what
+  happens, and have empty and error screens offer the next step.
+- **The small things agree.** Shared left edges, nested radii, consistent icon
+  weight, comfortable tap targets, dark mode drawn rather than inverted.
+
+## 3. Render and look
+
+```sh
+node <this skill's directory>/scripts/shoot.cjs <mock.html>
+```
+
+It drives the Chrome already on the machine, captures every `data-view` in light
+and dark, and reports overflow, broken images and script errors. Use `--run` to
+click something first, `--width` for a web product's narrowest layout, and
+`--help` for the rest.
+
+Open every PNG yourself; a clean exit or a subagent's report is not a look. Fix
+clipped text, wrapped rows, misaligned edges, cramped spacing and weak dark-mode
+contrast, then capture again. Walk each main task through the mock and count the
+taps for the Compare table. When the design claims something measurable ("the
+rail fits one screen"), measure it and report the number.
+
+The round is ready when you would not change anything on a second look at each
+render.
+
+## 4. Present
+
+Show each direction's render inline, followed by its summary, Wins, Breaks and
+Needs. Link the interactive file, and show it in the thread if the harness can.
+Then:
+
+- The recommendation, and what it borrows from the others. Tap counts inform it;
+  they do not decide it.
+- What is invented or unchecked, and the widths and themes you rendered.
+- Numbered questions for decisions that are the owner's, so they can answer
+  "1. Yes 2. …".
+
+## 5. Converge, one round per reply
+
+The owner usually answers with a blend ("meld A, B and D"), a new requirement, or
+a complaint about feel ("the cards feel bolted on"). Each reply is one round, in
+the next numbered file. If they want more ideas instead, draw a fresh set of
+directions.
+
+- **Blend into one idea.** Work out the single model that makes the parts belong
+  together (one record per thing to buy, shown in three places) and redraw the
+  screens around it.
+- **Answer a complaint about feel in the structure.** Change what the screen is
+  made of, then check every screen for the same problem.
+- **Research what the round now depends on**, down to component behaviour. A list
+  inside a stop card broke drag-to-reorder, which assumed equal heights.
+- **Draw what the main view hides**: empty, loading, offline, failed, stale, long
+  content.
+- **Organise the file around the chosen design**: main screens, flows, states,
+  then Build and decisions. That last section lists what can be built now, what
+  waits on something, each departure from the design system with both values,
+  what changed since the last round, and what is still invented or unchecked.
+
+Capture and look again, then present what changed, where each of the owner's
+answers landed, and the next numbered questions.
+
+## 6. Sign off
+
+The exploration ends when the owner approves a specific round. "Looks good, but
+move the filters" is another round. Answers that come with the approval get
+folded into a final numbered file. Then follow [the archive steps](references/rounds.md)
+and return the path. Building it is a separate request.
+
+## Delegating a round
+
+Building a mock can go to a subagent; judging it cannot. Brief it with the
+owner's request verbatim, the four things from step 1, the read-only and scratch
+rules, the files to read first (screens, screenshots, design docs, tokens, this
+skill), the previous round's file, and exact output paths. Ask back for the
+paths, a few lines per direction or change, measurements, invented values and
+anything unverified. Open the renders yourself before showing the owner.
