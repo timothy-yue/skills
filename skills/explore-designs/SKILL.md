@@ -61,13 +61,16 @@ one direction. Name each for its answer ("On the shop", "One list", "The thing i
 the save", "Errands on the day"), and take each idea far enough that the owner
 could fall for it. At least one should question an assumption in today's design.
 
-Build `explorations.html` as one scrolling page with everything laid out, so the
-owner compares by looking:
+Build `explorations.html` as one file with a view per direction. The bar switches
+between them, so each direction has the whole page to itself:
 
-- **Bar.** Sticky: subject and round, a jump link per direction, Compare, and a
-  light/dark toggle. Theme lives on `:root[data-theme]` and starts at `light`.
-- **Intro.** The question as the headline, a sentence on how the directions
-  differ, the request quoted, the legend, and which content is invented.
+- **Bar.** Sticky on every view: subject and round, Overview, each direction by
+  letter and name, Compare, and a light/dark toggle. The open view is marked, and
+  the theme carries across views. Theme lives on `:root[data-theme]` and starts at
+  `light`.
+- **Overview.** Opens first. The question as the headline, one line per direction
+  linking to its view, the request quoted, the legend, and which content is
+  invented.
 - **A storyboard per direction.** A one-sentence summary, then three to five full
   screens in a row, following the example through the main tasks: where it
   appears, where it is added or edited, where it gets used. Phones are 375px
@@ -88,8 +91,25 @@ data and photos. Make live the controls a direction depends on. Inline the CSS,
 JS and images (as data URIs) so the file still opens years later; web fonts may
 link out if they fall back to system fonts.
 
-Give the intro, each direction and Compare their own
-`<section id="…" data-view="…">`, which is what the capture script looks for.
+Each view is a `<section data-view="b">` opened by any `<a href="#b">`, in the bar
+or in the text. Use this switcher; the capture script relies on it. Controls inside
+the mocked screens are buttons, so they leave the URL alone.
+
+```html
+<style>[hidden] { display: none !important }</style>
+<script>
+  const views = [...document.querySelectorAll('[data-view]')];
+  function openView() {
+    const open = views.find((v) => v.dataset.view === location.hash.slice(1)) ?? views[0];
+    for (const v of views) v.hidden = v !== open;
+    for (const a of document.querySelectorAll('.bar a[href^="#"]'))
+      a.setAttribute('aria-current', a.hash === `#${open.dataset.view}`);
+    scrollTo(0, 0);
+  }
+  addEventListener('hashchange', openView);
+  openView();
+</script>
+```
 
 | Marker | Meaning |
 | --- | --- |
@@ -129,9 +149,9 @@ node <this skill's directory>/scripts/shoot.cjs <mock.html>
 ```
 
 It drives the Chrome already on the machine, captures every `data-view` in light
-and dark, and reports overflow, broken images and script errors. Use `--run` to
-click something first, `--width` for a web product's narrowest layout, and
-`--help` for the rest.
+and dark, and reports overflow, broken images, script errors and views the
+switcher fails to open. Use `--run` to click something first, `--width` for a web
+product's narrowest layout, and `--help` for the rest.
 
 Open every PNG yourself; a clean exit or a subagent's report is not a look. Fix
 clipped text, wrapped rows, misaligned edges, cramped spacing and weak dark-mode
@@ -170,10 +190,11 @@ directions.
   inside a stop card broke drag-to-reorder, which assumed equal heights.
 - **Draw what the main view hides**: empty, loading, offline, failed, stale, long
   content.
-- **Organise the file around the chosen design**: main screens, flows, states,
-  then Build and decisions. That last section lists what can be built now, what
-  waits on something, each departure from the design system with both values,
-  what changed since the last round, and what is still invented or unchecked.
+- **Organise the file around the chosen design**, with a view each for main
+  screens, flows, states, then Build and decisions. That last view lists what can
+  be built now, what waits on something, each departure from the design system
+  with both values, what changed since the last round, and what is still invented
+  or unchecked.
 
 Capture and look again, then present what changed, where each of the owner's
 answers landed, and the next numbered questions.

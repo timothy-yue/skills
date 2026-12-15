@@ -13,7 +13,8 @@ const USAGE = `usage: node shoot.cjs <mock.html> [options]
 Captures each element marked data-view on its own, in light and dark, as
 <mock>-<view>-<theme>.png beside the mock. A mock with no data-view is
 captured whole as <mock>-<theme>.png. Reports horizontal overflow, broken
-images and script errors; exits 1 if it finds any.
+images, script errors and views that #<view> does not open; exits 1 if it
+finds any.
 
   --view <id,id>   capture only these views
   --theme <name>   capture only light or only dark
@@ -165,10 +166,18 @@ async function openPage(client, url, width) {
   };
 }
 
+// Leaves only this view showing, including in mocks that lay every view out on
+// one page. Returns whether the mock had already opened it from the URL hash.
 const isolate = (view) => `(() => {
-  for (const el of document.querySelectorAll('[data-view]')) {
-    if (el.dataset.view !== ${JSON.stringify(view)}) el.style.setProperty('display', 'none', 'important');
+  const all = [...document.querySelectorAll('[data-view]')];
+  const wanted = all.find((el) => el.dataset.view === ${JSON.stringify(view)});
+  const opened = wanted.getClientRects().length > 0;
+  for (const el of all) {
+    el.hidden = el !== wanted;
+    if (el !== wanted) el.style.setProperty('display', 'none', 'important');
   }
+  scrollTo(0, 0);
+  return opened;
 })()`;
 
 const settle = `Promise.race([
@@ -221,9 +230,12 @@ async function main() {
 
     for (const view of views) {
       for (const theme of themes) {
-        const page = await openPage(client, url, width);
+        const where = view ?? 'page';
+        const page = await openPage(client, view === undefined ? url : `${url}#${encodeURIComponent(view)}`, width);
         await page.evaluate(`document.documentElement.dataset.theme = '${theme}'`);
-        if (view !== undefined) await page.evaluate(isolate(view));
+        if (view !== undefined && !(await page.evaluate(isolate(view)))) {
+          problems.add(`${where}: #${view} does not open this view`);
+        }
         if (options.run) await page.evaluate(options.run);
         await page.evaluate(settle);
         const { height, overflow, broken } = await page.evaluate(measure);
@@ -238,7 +250,6 @@ async function main() {
         fs.writeFileSync(file, Buffer.from(data, 'base64'));
         console.log(`${file}  ${width}x${height}`);
 
-        const where = view ?? 'page';
         if (overflow > 0) problems.add(`${where}: ${overflow}px wider than the ${width}px page`);
         for (const src of broken) problems.add(`${where}: image did not load: ${src}`);
         for (const error of page.errors) problems.add(`${where}: ${error}`);
