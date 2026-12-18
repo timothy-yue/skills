@@ -12,13 +12,16 @@ const USAGE = `usage: node shoot.cjs <mock.html> [options]
 
 Captures each element marked data-view on its own, in light and dark, as
 <mock>-<view>-<theme>.png beside the mock. A mock with no data-view is
-captured whole as <mock>-<theme>.png. Reports horizontal overflow, broken
-images, script errors and views that #<view> does not open; exits 1 if it
-finds any.
+captured whole as <mock>-<theme>.png. Each capture is also cut into
+screen-height pieces at full size, <name>-screen1.png, <name>-screen2.png
+and so on, for looking at without shrinking. Reports horizontal overflow,
+broken images, script errors and views that #<view> does not open; exits 1
+if it finds any.
 
   --view <id,id>   capture only these views
   --theme <name>   capture only light or only dark
   --width <px>     page width (default 1600)
+  --height <px>    screen height for the screen captures (default 1000)
   --run <js>       run an expression before each capture, such as a click
   --name <suffix>  add a suffix, so --run captures keep the plain ones
   --out <dir>      write the PNGs somewhere else
@@ -31,8 +34,8 @@ function fail(message, code = 2) {
 }
 
 function parseArgs(argv) {
-  const options = { width: '1600' };
-  const known = ['view', 'theme', 'width', 'run', 'name', 'out'];
+  const options = { width: '1600', height: '1000' };
+  const known = ['view', 'theme', 'width', 'height', 'run', 'name', 'out'];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') {
@@ -52,6 +55,7 @@ function parseArgs(argv) {
   if (!options.file) fail(USAGE);
   if (!fs.existsSync(options.file)) fail(`no such file: ${options.file}`);
   if (!/^[1-9]\d*$/.test(options.width)) fail('--width needs a number of pixels');
+  if (!/^[1-9]\d*$/.test(options.height)) fail('--height needs a number of pixels');
   if (options.theme && !['light', 'dark'].includes(options.theme)) fail('--theme is light or dark');
   return options;
 }
@@ -123,7 +127,7 @@ function connect(browser) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function openPage(client, url, width) {
+async function openPage(client, url, width, screenHeight) {
   const { targetId } = await client.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await client.send('Target.attachToTarget', { targetId, flatten: true });
   const errors = [];
@@ -150,7 +154,7 @@ async function openPage(client, url, width) {
 
   await send('Page.enable');
   await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width, height: screenHeight, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url });
   // A slow remote font or photo should not hang the capture.
   await Promise.race([load, wait(15000)]);
@@ -200,6 +204,7 @@ async function main() {
   const source = path.resolve(options.file);
   const url = pathToFileURL(source).href;
   const width = Number(options.width);
+  const screenHeight = Number(options.height);
   const outDir = path.resolve(options.out ?? path.dirname(source));
   const themes = options.theme ? [options.theme] : ['light', 'dark'];
   const stem = path.basename(source, path.extname(source));
@@ -217,7 +222,7 @@ async function main() {
   const client = connect(browser);
   try {
 
-    const probe = await openPage(client, url, width);
+    const probe = await openPage(client, url, width, screenHeight);
     const all = await probe.evaluate("[...document.querySelectorAll('[data-view]')].map((el) => el.dataset.view)");
     await probe.close();
 
@@ -231,7 +236,7 @@ async function main() {
     for (const view of views) {
       for (const theme of themes) {
         const where = view ?? 'page';
-        const page = await openPage(client, view === undefined ? url : `${url}#${encodeURIComponent(view)}`, width);
+        const page = await openPage(client, view === undefined ? url : `${url}#${encodeURIComponent(view)}`, width, screenHeight);
         await page.evaluate(`document.documentElement.dataset.theme = '${theme}'`);
         if (view !== undefined && !(await page.evaluate(isolate(view)))) {
           problems.add(`${where}: #${view} does not open this view`);
@@ -240,15 +245,25 @@ async function main() {
         await page.evaluate(settle);
         const { height, overflow, broken } = await page.evaluate(measure);
 
-        const { data } = await page.send('Page.captureScreenshot', {
-          format: 'png',
-          captureBeyondViewport: true,
-          clip: { x: 0, y: 0, width, height, scale: 1 },
-        });
+        const capture = async (y, h) => {
+          const { data } = await page.send('Page.captureScreenshot', {
+            format: 'png',
+            captureBeyondViewport: true,
+            clip: { x: 0, y, width, height: h, scale: 1 },
+          });
+          return Buffer.from(data, 'base64');
+        };
         const name = [stem, view?.replace(/[^\w-]+/g, '-'), options.name, theme].filter(Boolean).join('-');
         const file = path.join(outDir, `${name}.png`);
-        fs.writeFileSync(file, Buffer.from(data, 'base64'));
+        fs.writeFileSync(file, await capture(0, height));
         console.log(`${file}  ${width}x${height}`);
+
+        const screens = Math.ceil(height / screenHeight);
+        for (let n = 0; n < screens; n += 1) {
+          const y = n * screenHeight;
+          fs.writeFileSync(path.join(outDir, `${name}-screen${n + 1}.png`), await capture(y, Math.min(screenHeight, height - y)));
+        }
+        console.log(`  + ${screens} screen capture${screens === 1 ? '' : 's'}, ${name}-screen1.png to -screen${screens}.png`);
 
         if (overflow > 0) problems.add(`${where}: ${overflow}px wider than the ${width}px page`);
         for (const src of broken) problems.add(`${where}: image did not load: ${src}`);
